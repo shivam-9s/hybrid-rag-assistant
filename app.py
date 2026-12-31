@@ -42,7 +42,7 @@ def show(turn):
     with st.chat_message("assistant"):
         st.text(reply)
         if sources:
-            with st.expander("Source passages", expanded=reply.startswith("AI answers")):
+            with st.expander("Source passages", expanded="Source search ·" in reply):
                 for page, excerpt in sources:
                     st.caption(f"PAGE {page}")
                     st.text(excerpt)

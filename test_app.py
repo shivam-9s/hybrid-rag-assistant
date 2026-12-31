@@ -46,3 +46,9 @@ def test_sample(_, entry):
     assert len(app.session_state.history) == 2
     app.button[1].click().run()
     assert not app.session_state.history
+
+
+def test_quote():
+    from rag_chain import answer
+    reply = answer("What is the budget?", [(2, "Other text. Budget is INR 24,000.")], None)
+    assert reply.startswith("“Budget is INR 24,000.” [p. 2]")
