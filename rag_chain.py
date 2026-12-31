@@ -21,6 +21,29 @@ def extract(question, sources, reason):
 
 
 
+def complete(client, messages):
+    preferred = os.getenv("GROQ_MODEL")
+    models = [preferred] if preferred else [
+        "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "openai/gpt-oss-120b",
+        "meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3-32b",
+        "llama-3.1-8b-instant",
+    ]
+    if not preferred:
+        available = {item.id for item in client.models.list().data}
+        models = [model for model in models if model in available]
+    if not models:
+        return None
+    from groq import APIStatusError
+    for model in models:
+        try:
+            return client.chat.completions.create(
+                model=model, temperature=0, max_completion_tokens=1400, messages=messages
+            )
+        except APIStatusError as error:
+            if error.status_code not in (400, 404) or model == models[-1]:
+                raise
+
+
 def answer(question, sources, key):
     if not sources:
         return "No matching passages. Try a term from the PDF."
@@ -33,10 +56,8 @@ def answer(question, sources, key):
 
     context = "\n\n".join(f"[p. {page}] {text}" for page, text in sources)
     try:
-        result = Groq(api_key=key, timeout=25, max_retries=1).chat.completions.create(
-            model=os.getenv("GROQ_MODEL", "llama-3.1-8b-instant"),
-            temperature=0,
-            max_tokens=700,
+        result = complete(
+            Groq(api_key=key, timeout=25, max_retries=1),
             messages=[
                 {"role": "system", "content": (
                     "Answer only from the supplied excerpts. Cite each fact with [p. N]. "
@@ -46,6 +67,8 @@ def answer(question, sources, key):
                 {"role": "user", "content": f"Excerpts:\n{context}\n\nQuestion: {question}"},
             ],
         )
+        if result is None:
+            return fallback("No supported Groq model available")
         return result.choices[0].message.content or fallback("Empty AI response")
     except APIStatusError as error:
         reason = {401: "Groq key rejected", 429: "Groq rate limit reached",

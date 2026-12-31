@@ -17,7 +17,7 @@ The app keeps each index and chat in session memory. Switching documents clears 
 
 ## Run locally
 
-Use Python 3.12 in a virtual environment. Set GROQ_API_KEY in the environment or Streamlit Secrets for generated answers. GROQ_MODEL optionally overrides llama-3.1-8b-instant. Keep credentials out of Git.
+Use Python 3.12 in a virtual environment. Set GROQ_API_KEY in the environment or Streamlit Secrets for generated answers. GROQ_MODEL optionally pins a model instead of selecting an available chat model from Groq. Keep credentials out of Git.
 
 ~~~sh
 python -m pip install -r requirements.txt

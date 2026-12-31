@@ -52,3 +52,13 @@ def test_quote():
     from rag_chain import answer
     reply = answer("What is the budget?", [(2, "Other text. Budget is INR 24,000.")], None)
     assert reply.startswith("“Budget is INR 24,000.” [p. 2]")
+
+
+def test_model_selection(monkeypatch):
+    from unittest.mock import Mock
+    from rag_chain import complete
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    client = Mock()
+    client.models.list.return_value.data = [Mock(id="openai/gpt-oss-20b")]
+    complete(client, [])
+    assert client.chat.completions.create.call_args.kwargs["model"] == "openai/gpt-oss-20b"
