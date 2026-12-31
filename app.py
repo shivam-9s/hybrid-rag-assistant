@@ -1,3 +1,5 @@
+from html import escape
+from presentation import format_answer
 import hashlib
 import os
 from io import BytesIO
@@ -35,26 +37,35 @@ def example():
     return buffer.getvalue()
 
 
-def show(turn):
+def show(turn, latest):
     question, reply, sources = turn
-    with st.chat_message("user"):
-        st.text(question)
-    with st.chat_message("assistant"):
-        st.text(reply)
-        if sources:
-            with st.expander("Source passages", expanded="Source search ·" in reply):
-                for page, excerpt in sources:
-                    st.caption(f"PAGE {page}")
-                    st.text(excerpt)
+    pages = {page for page, _ in sources}
+    motion = " reveal" if latest else ""
+    body = format_answer(reply, pages)
+    st.html(f"""
+    <div class="exchange{motion}">
+      <div class="ask"><b>YOU</b><span>{escape(question)}</span></div>
+      <div class="result">
+        <div class="byline"><span>✦ &nbsp; PDF ASSISTANT</span>
+        <small>{len(sources)} passages retrieved</small></div>
+        <div class="prose">{body}</div>
+      </div>
+    </div>""")
+    if sources:
+        with st.expander("View source passages", expanded="Source search ·" in reply):
+            for page, excerpt in sources:
+                st.html(f'<div class="excerpt"><b>PAGE {page}</b>{escape(excerpt)}</div>')
 
 
 state = st.session_state
-st.markdown("""
-<div class="cover"><small>✦ &nbsp; HYBRID RAG &nbsp; / &nbsp; PDF ASSISTANT</small>
+compact = " compact" if state.get("history") else ""
+st.html(f"""
+<div class="sky" aria-hidden="true"></div>
+<div class="cover{compact}"><small>✦ &nbsp; HYBRID RAG &nbsp; / &nbsp; PDF ASSISTANT</small>
 <h1>Ask your PDF.<br><em>Check the source.</em></h1>
 <p>Find answers across your document and read the exact passages behind them.</p>
-<div class="art" aria-hidden="true"><i></i></div></div>
-""", unsafe_allow_html=True)
+<div class="art" aria-hidden="true"><i></i><u></u><s></s></div></div>
+""")
 
 upload = st.file_uploader("Choose a searchable PDF", type=["pdf"])
 if upload is not None:
@@ -101,17 +112,17 @@ if "search" not in state:
 
 search = state.search
 mode = "Hybrid search" if search.index is not None else "Keyword search · semantic model unavailable"
-st.caption(f"{mode}  •  {len(search.chunks)} passages")
+st.html(f'<div class="status"><i></i>{mode} <span>{len(search.chunks)} passages indexed</span></div>')
 if state.history:
     left, right = st.columns(2)
-    if left.button("Clear chat"):
+    if left.button("Clear chat", icon=":material/restart_alt:", use_container_width=True):
         state.history = []
         st.rerun()
     transcript = "\n\n".join(f"Q: {q}\nA: {a}\n" + "\n".join(
         f"Page {p}: {t}" for p, t in refs) for q, a, refs in state.history)
-    right.download_button("Export chat", transcript, "chat.txt", "text/plain")
-for turn in state.history:
-    show(turn)
+    right.download_button("Export chat", transcript, "chat.txt", "text/plain", icon=":material/download:", use_container_width=True)
+for index, turn in enumerate(state.history):
+    show(turn, index == len(state.history) - 1)
 
 prompt = None
 if not state.history:

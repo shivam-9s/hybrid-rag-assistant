@@ -62,3 +62,11 @@ def test_model_selection(monkeypatch):
     client.models.list.return_value.data = [Mock(id="openai/gpt-oss-20b")]
     complete(client, [])
     assert client.chat.completions.create.call_args.kwargs["model"] == "openai/gpt-oss-20b"
+
+
+def test_format():
+    from presentation import format_answer
+    result = format_answer("**Main points**\n\n1. **Cost** [p. 2]\n2. Time [p. 6]\n\n<script> ![x](https://example.org)", {2})
+    assert "<strong>Cost</strong>" in result and "<ol>" in result
+    assert result.count('class="cite"') == 1 and "[p. 6]" in result
+    assert "<script>" not in result and "<img" not in result
