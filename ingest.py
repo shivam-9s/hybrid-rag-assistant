@@ -1,30 +1,17 @@
-from langchain_community.document_loaders import PyPDFLoader
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import HuggingFaceEmbeddings
+"""Build an in-memory search index for a local PDF."""
+from pathlib import Path
+
+from retriever import Search, read_pdf
+
 
 def create_vector_store(pdf_path):
+    from fastembed import TextEmbedding
+    search = Search(read_pdf(Path(pdf_path).read_bytes()))
+    search.add_vectors(TextEmbedding(model_name="sentence-transformers/all-MiniLM-L6-v2"))
+    return search
 
-    print("Loading")
-    loader = PyPDFLoader(pdf_path)
-    documents = loader.load()
 
-    print("Splitting into chunks...")
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=500,
-        chunk_overlap=100
-    )
-
-    docs = splitter.split_documents(documents)
-
-    print("Creating embeddings...")
-    embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2"
-    )
-
-    print("Creating FAISS vector store...")
-    vectorstore = FAISS.from_documents(docs, embeddings)
-
-    vectorstore.save_local("vector_store")
-
-    print("Vector store created successfully.")
+if __name__ == "__main__":
+    import sys
+    index = create_vector_store(sys.argv[1])
+    print(f"Indexed {len(index.chunks)} passages")

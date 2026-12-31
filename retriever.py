@@ -1,49 +1,63 @@
-from langchain_community.vectorstores import FAISS
-from langchain_community.embeddings import HuggingFaceEmbeddings
-from rank_bm25 import BM25Okapi
-import numpy as np
-import os
-import pickle
+from io import BytesIO
+import re
+
+from pypdf import PdfReader
+from rank_bm25 import BM25Plus
 
 
-def load_hybrid_retriever():
+def read_pdf(data):
+    reader = PdfReader(BytesIO(data))
+    if reader.is_encrypted:
+        raise ValueError("Please unlock this PDF before uploading it.")
+    if len(reader.pages) > 150:
+        raise ValueError("Choose a shorter PDF (up to 150 pages).")
+    chunks = []
+    for number, page in enumerate(reader.pages, 1):
+        text = " ".join((page.extract_text() or "").split())
+        while text:
+            end = len(text) if len(text) <= 900 else max(760, text.rfind(" ", 0, 900))
+            if tokens(text[:end]):
+                chunks.append((number, text[:end]))
+            if len(chunks) > 600:
+                raise ValueError("Too much text. Try uploading a shorter section.")
+            text = text[end-120:] if end < len(text) else ""
+    if not chunks:
+        raise ValueError("No readable text found. Try a searchable PDF or run OCR first.")
+    return chunks
 
-    # Load embeddings
-    embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2"
-    )
 
-    # Load FAISS
-    vectorstore = FAISS.load_local(
-        "vector_store",
-        embeddings,
-        allow_dangerous_deserialization=True
-    )
+def tokens(text):
+    return re.findall(r"\w+", text.casefold())
 
-    docs = vectorstore.docstore._dict
-    documents = [docs[k] for k in docs]
 
-    texts = [doc.page_content for doc in documents]
+class Search:
+    def __init__(self, chunks):
+        self.chunks = chunks
+        self.words = BM25Plus([tokens(t) for _, t in chunks], delta=0)
+        self.index = None
 
-    # Build BM25
-    tokenized_corpus = [text.split() for text in texts]
-    bm25 = BM25Okapi(tokenized_corpus)
+    def add_vectors(self, model):
+        import faiss
+        import numpy as np
 
-    def hybrid_search(query, k=4):
+        vectors = np.asarray(list(model.embed([t for _, t in self.chunks])), dtype="float32")
+        faiss.normalize_L2(vectors)
+        index = faiss.IndexFlatIP(vectors.shape[1])
+        index.add(vectors)
+        self.model, self.index = model, index
 
-        # Vector search
-        vector_results = vectorstore.similarity_search(query, k=k)
+    def find(self, query):
+        scores = self.words.get_scores(tokens(query))
+        rankings = [[i for i in scores.argsort()[::-1][:12] if scores[i] > 0]]
+        if self.index is not None:
+            import numpy as np
 
-        # BM25 search
-        tokenized_query = query.split()
-        bm25_scores = bm25.get_scores(tokenized_query)
-
-        top_bm25_indices = np.argsort(bm25_scores)[::-1][:k]
-        bm25_results = [documents[i] for i in top_bm25_indices]
-
-        # Merge results (remove duplicates)
-        combined = list({doc.page_content: doc for doc in vector_results + bm25_results}.values())
-
-        return combined[:k]
-
-    return hybrid_search
+            vector = np.asarray(list(self.model.embed([query])), dtype="float32")
+            _, ids = self.index.search(vector, min(12, len(self.chunks)))
+            rankings.append(ids[0])
+        # Reciprocal rank fusion keeps both rankings on the same scale.
+        fused = {}
+        for ranking in rankings:
+            for rank, i in enumerate(ranking, 1):
+                fused[i] = fused.get(i, 0) + 1 / (20 + rank)
+        return [self.chunks[i] for i in sorted(fused, key=fused.get, reverse=True)[:4]]

@@ -1,0 +1,29 @@
+.stApp {
+ background: radial-gradient(ellipse at 10% 0%,#11505866,transparent 48%),
+ radial-gradient(ellipse at 92% 76%,#47348255,transparent 55%),#091321;
+ background-size:130% 130%; animation: tide 16s ease-in-out infinite alternate;
+}
+@keyframes tide {to{background-position:100% 80%}}
+.stMainBlockContainer {max-width:1040px;padding-top:5rem}
+.cover {position:relative;overflow:hidden;border:1px solid #95d9ed30;border-radius:26px;
+ padding:clamp(24px,4vw,52px);margin-bottom:10px;
+ background:radial-gradient(circle at 80% 45%,#2e6b897a,transparent 38%),linear-gradient(115deg,#102335,#121931)}
+.cover small {font:bold 12px monospace;letter-spacing:.18em;color:#6aead6}
+.cover h1 {font-size:clamp(36px,5vw,64px);letter-spacing:-.055em;line-height:1.06;padding:20px 0 14px;color:white}
+.cover em {color:#76ead8;font-style:normal}
+.cover p {color:#c3d4e4;max-width:58%;margin:0;font-size:17px}
+.art {position:absolute;right:17%;top:47%;animation:float 5s ease-in-out infinite alternate}
+.art i {position:absolute;inset:-73px -56px;border-radius:13px;border:1px solid #99fff3;
+ background:linear-gradient(140deg,#29556e,#16263e);transform:rotate(10deg);
+ box-shadow:-16px 12px #244464,-17px 13px #93bcff,-33px 26px #203354,-34px 27px #938aff}
+.art i:before {content:"";position:absolute;inset:25px 17px;background:repeating-linear-gradient(#80dacf 0 4px,transparent 4px 15px)}
+.art:after {content:"✦";position:absolute;left:22px;top:12px;font-size:42px;text-align:center;
+ width:66px;line-height:66px;color:#092736;background:#7ef0db;border-radius:50%;box-shadow:0 0 45px #69ffe288}
+.art:before {content:"";position:absolute;inset:-120px;border:1px dashed #91ebff55;border-radius:50%;animation:orbit 40s linear infinite}
+@keyframes orbit {to{transform:rotate(360deg)}}
+@keyframes float {to{transform:translateY(-12px) rotate(-5deg)}}
+.stButton button,.stDownloadButton button {border-radius:13px;transition:transform .2s}
+.stButton button:hover,.stDownloadButton button:hover {transform:translateY(-2px)}
+[data-testid=stChatMessage] {border-radius:18px;padding:18px;background:#142437}
+@media(max-width:760px){.art{display:none}.cover p{max-width:none}}
+@media(prefers-reduced-motion:reduce){.stApp,.art,.art:before{animation:none}.stButton button:hover,.stDownloadButton button:hover{transform:none}}

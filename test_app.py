@@ -1,0 +1,48 @@
+from unittest.mock import patch
+from streamlit.testing.v1 import AppTest
+from retriever import Search, read_pdf
+import pytest
+
+
+class Encoder:
+    def embed(self, texts):
+        return iter([[1., 0.] if t != "ORCHID" else [0., 1.] for t in texts])
+
+
+def test_fusion():
+    search = Search(list(enumerate(["a", "b", "c", "d", "ORCHID"], 1)))
+    search.add_vectors(Encoder())
+    assert (5, "ORCHID") in search.find("orchid?")
+    assert len(search.find("orchid?")) == 4
+
+
+def test_invalid():
+    from pypdf.errors import PdfReadError
+    with pytest.raises(PdfReadError):
+        read_pdf(b"bad")
+
+
+def test_blank():
+    from pypdf import PdfWriter
+    from io import BytesIO
+    buf = BytesIO()
+    pdf = PdfWriter()
+    pdf.add_blank_page(100, 100)
+    pdf.write(buf)
+    with pytest.raises(ValueError, match="No readable"):
+        read_pdf(buf.getvalue())
+
+
+@patch("fastembed.TextEmbedding", return_value=Encoder())
+@patch.dict("os.environ", GROQ_API_KEY="")
+@pytest.mark.parametrize("entry", ["app.py", "streamlit_app.py"])
+def test_sample(_, entry):
+    app = AppTest.from_file(entry).run()
+    app.button[0].click().run()
+    app.button[1].click().run()
+    assert not app.exception
+    assert app.session_state.history[0][2][0][0] == 2
+    app.chat_input[0].set_value("pilot").run()
+    assert len(app.session_state.history) == 2
+    app.button[1].click().run()
+    assert not app.session_state.history
